@@ -1,0 +1,16 @@
+{
+  "name": "gpms-monorepo",
+  "version": "2.0.0",
+  "private": true,
+  "description": "GPMS - Greenhouse Plant Management System (FastAPI + React)",
+  "scripts": {
+    "dev:backend": "python -m uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000 --reload",
+    "dev:frontend": "npm --prefix client run dev",
+    "dev": "concurrently -n BACKEND,FRONTEND -c green,cyan \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "build": "npm --prefix client run build",
+    "start": "python -m uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

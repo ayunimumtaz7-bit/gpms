@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background: radial-gradient(circle at 20% 0%, #0e2a1e 0%, #06130d 60%, #040d09 100%);
+    min-height: 100vh;
+    color: #ecfdf5;
+  }
+}
+
+/* Animasi aliran air pada pipa isometrik */
+@keyframes waterFlow {
+  0% {
+    stroke-dashoffset: 24;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-water-flow {
+  stroke-dasharray: 6 6;
+  animation: waterFlow 0.7s linear infinite;
+}
+
+/* Animasi kabut humidifier */
+@keyframes mistRise {
+  0% {
+    transform: translateY(4px) scale(0.9);
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateY(-18px) scale(1.25);
+    opacity: 0;
+  }
+}
+
+.animate-mist-1 {
+  animation: mistRise 2.8s ease-in-out infinite;
+}
+.animate-mist-2 {
+  animation: mistRise 3.2s ease-in-out 0.9s infinite;
+}
+.animate-mist-3 {
+  animation: mistRise 2.5s ease-in-out 1.6s infinite;
+}
