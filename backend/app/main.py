@@ -135,6 +135,7 @@ def _build_snapshot() -> dict:
                 "rssi": d.rssi,
                 "pump_state": d.pump_state,
                 "humidifier_state": d.humidifier_state,
+                "relay3_state": d.relay3_state,
                 "is_simulated": d.is_simulated,
                 "mode": d.mode,
             }
@@ -215,8 +216,7 @@ def _build_snapshot() -> dict:
         relays = get_setting_dict(db, "relays", {
             "relay1": {"name": "Pompa Air Mini", "function": "Penyiraman", "locked": True},
             "relay2": {"name": "USB Humidifier", "function": "Pengabut", "locked": True},
-            "relay3": {"name": "Relay 3 (Cadangan)", "function": "Kipas / Exhaust", "enabled": True},
-            "relay4": {"name": "Relay 4 (Cadangan)", "function": "Lampu Grow Light", "enabled": True},
+            "relay3": {"name": "Kipas", "function": "Exhaust / Pendingin", "enabled": True},
         })
         return {
             "plants": plants_list,

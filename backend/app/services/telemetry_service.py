@@ -94,6 +94,7 @@ def process_telemetry_payload(db: Session, device_id: str, payload: dict) -> Non
     soil = float(payload["soil"])
     pump = bool(payload.get("pump", False))
     humidifier = bool(payload.get("humidifier", False))
+    fan = bool(payload.get("relay3", False))  # relay3 = kipas
     rssi = payload.get("rssi")
     soil_raw = payload.get("soil_raw")
 
@@ -111,6 +112,7 @@ def process_telemetry_payload(db: Session, device_id: str, payload: dict) -> Non
         device.rssi = int(rssi)
     device.pump_state = pump
     device.humidifier_state = humidifier
+    device.relay3_state = fan
     device.is_simulated = is_sim
 
     reading = Reading(
@@ -131,7 +133,7 @@ def process_telemetry_payload(db: Session, device_id: str, payload: dict) -> Non
     db.refresh(device)
 
     # Konfirmasi command pending jika status relay di telemetry sudah sesuai
-    confirm_pending_from_telemetry(device_id, pump, humidifier)
+    confirm_pending_from_telemetry(device_id, pump, humidifier, fan)
 
     # Evaluasi mode otomatis di backend
     threshold = db.query(Threshold).filter(Threshold.device_id == device_id).first()
@@ -194,6 +196,7 @@ def process_telemetry_payload(db: Session, device_id: str, payload: dict) -> Non
             "rssi": device.rssi,
             "pump_state": device.pump_state,
             "humidifier_state": device.humidifier_state,
+            "relay3_state": device.relay3_state,
             "is_simulated": device.is_simulated,
             "mode": device.mode,
         },

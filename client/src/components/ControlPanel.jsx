@@ -19,8 +19,7 @@ export default function ControlPanel() {
 
   const pumpOn = Boolean(latestReading?.pump_state ?? device?.pump_state);
   const humOn = Boolean(latestReading?.humidifier_state ?? device?.humidifier_state);
-  const relay3On = Boolean(device?.relay3_state);
-  const relay4On = Boolean(device?.relay4_state);
+  const fanOn = Boolean(device?.relay3_state);
 
   const relaysCfg = settings?.relays || {};
 
@@ -245,11 +244,10 @@ export default function ControlPanel() {
           </div>
         </div>
 
-        {/* Relay 3 & 4 Cadangan */}
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        {/* Kipas (relay3) */}
+        <div className="grid grid-cols-1 gap-2.5">
           {[
-            { key: 'relay3', state: relay3On, fallbackName: 'Relay 3' },
-            { key: 'relay4', state: relay4On, fallbackName: 'Relay 4' },
+            { key: 'relay3', state: fanOn, fallbackName: 'Kipas' },
           ].map(({ key, state, fallbackName }) => {
             const cfg = relaysCfg[key] || { name: fallbackName, function: 'Cadangan', enabled: true };
             return (

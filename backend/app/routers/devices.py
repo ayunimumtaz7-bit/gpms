@@ -23,7 +23,6 @@ def list_devices(db: Session = Depends(get_db)):
             "pump_state": d.pump_state,
             "humidifier_state": d.humidifier_state,
             "relay3_state": d.relay3_state,
-            "relay4_state": d.relay4_state,
             "is_simulated": d.is_simulated,
             "mode": d.mode,
             "topics": {
