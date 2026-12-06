@@ -48,7 +48,7 @@ class Device(Base):
     pump_state = Column(Boolean, default=False, nullable=False)
     humidifier_state = Column(Boolean, default=False, nullable=False)
     relay3_state = Column(Boolean, default=False, nullable=False)
-    relay4_state = Column(Boolean, default=False, nullable=False)
+    relay4_state = Column(Boolean, default=False, nullable=False)  # tidak dipakai lagi; dibiarkan agar tabel lama (NOT NULL) tetap bisa di-insert
     is_simulated = Column(Boolean, default=True, nullable=False)
     mode = Column(String(16), default="auto", nullable=False)  # 'auto' | 'manual'
 

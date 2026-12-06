@@ -51,8 +51,8 @@ def control_relay(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    if channel not in ("relay3", "relay4"):
-        raise HTTPException(status_code=400, detail="Channel harus relay3 atau relay4.")
+    if channel != "relay3":
+        raise HTTPException(status_code=400, detail="Channel harus relay3 (kipas).")
     return send_control_command(
         db=db,
         device_id=body.device_id,
@@ -60,5 +60,5 @@ def control_relay(
         state=body.state,
         duration=body.duration,
         source="manual",
-        reason=f"Kontrol manual {channel} oleh {user.username}",
+        reason=f"Kontrol manual kipas oleh {user.username}",
     )

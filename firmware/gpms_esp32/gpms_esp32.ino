@@ -15,20 +15,25 @@
 #include <DHT.h>
 
 // ===================== KONFIGURASI WIFI & MQTT =====================
-const char* WIFI_SSID     = "NAMA_WIFI_ANDA";
-const char* WIFI_PASS     = "PASSWORD_WIFI_ANDA";
-const char* MQTT_BROKER   = "192.168.1.100"; // IP komputer yang menjalankan Mosquitto
+const char* WIFI_SSID     = "eepisGuest";
+const char* WIFI_PASS     = "eepisapguest";
+const char* MQTT_BROKER   = "10.253.55.46"; // IP LAN komputer yang menjalankan Docker Mosquitto (cek: ipconfig)
 const int   MQTT_PORT     = 1883;
-const char* DEVICE_ID     = "esp32-01";
-const char* TOPIC_PREFIX  = "gpms/greenhouse-a";
+const char* MQTT_USER     = "gpms_mqtt";        // = MQTT_USERNAME di .env (broker menolak anonymous)
+const char* MQTT_PASS     = "gpms_mqtt_secret"; // = MQTT_PASSWORD di .env
+const char* DEVICE_ID     = "esp32-01";         // = DEVICE_ID di .env
+
+// Topik harus sama dengan backend: greenhouse/{device_id}/{telemetry|command|status}
+String TOPIC_TELEMETRY = String("greenhouse/") + DEVICE_ID + "/telemetry";
+String TOPIC_COMMAND   = String("greenhouse/") + DEVICE_ID + "/command";
+String TOPIC_STATUS    = String("greenhouse/") + DEVICE_ID + "/status";
 
 // ===================== PEMETAAN PIN PCB FINAL ======================
 #define PIN_DHT22            32  // Header: DHT22 / IN
 #define PIN_SOIL             33  // Header: SOIL / IN (ADC1)
 #define PIN_RELAY_PUMP       27  // Header: RELAY1 / IN pertama (CH 1)
 #define PIN_RELAY_HUMIDIFIER 13  // Header: RELAY1 / IN kedua   (CH 2)
-#define PIN_RELAY_3          25  // Header: RELAY2 / IN1        (CH 3)
-#define PIN_RELAY_4          26  // Header: RELAY2 / IN2        (CH 4)
+#define PIN_RELAY_FAN        25  // Header: RELAY2 / IN1        (CH 3)
 
 // Modul relay umumnya active-LOW (LOW = ON, HIGH = OFF)
 const bool RELAY_ACTIVE_LOW = true;
@@ -45,11 +50,11 @@ PubSubClient mqtt(espClient);
 
 bool statePump = false;
 bool stateHum  = false;
-bool stateR3   = false;
-bool stateR4   = false;
+bool stateFan  = false;
 
 unsigned long pumpOffAt = 0;
 unsigned long humOffAt  = 0;
+unsigned long fanOffAt  = 0;
 unsigned long lastTelemetryAt = 0;
 
 void writeRelay(int pin, bool on) {
@@ -61,8 +66,8 @@ void writeRelay(int pin, bool on) {
 }
 
 void initRelaysSafely() {
-  int pins[] = {PIN_RELAY_PUMP, PIN_RELAY_HUMIDIFIER, PIN_RELAY_3, PIN_RELAY_4};
-  for (int i = 0; i < 4; i++) {
+  int pins[] = {PIN_RELAY_PUMP, PIN_RELAY_HUMIDIFIER, PIN_RELAY_FAN};
+  for (int i = 0; i < 3; i++) {
     // Set level OFF terlebih dahulu sebelum pinMode(OUTPUT) agar relay tidak menyala saat boot
     digitalWrite(pins[i], RELAY_ACTIVE_LOW ? HIGH : LOW);
     pinMode(pins[i], OUTPUT);
@@ -78,45 +83,42 @@ float readSoilMoisturePercent(int* rawOut) {
   return pct;
 }
 
-void sendAck(const char* cmdId, bool ok) {
-  if (!cmdId || strlen(cmdId) == 0) return;
-  StaticJsonDocument<128> doc;
-  doc["cmdId"] = cmdId;
-  doc["ok"] = ok;
-  char buf[128];
-  serializeJson(doc, buf);
-  String topic = String(TOPIC_PREFIX) + "/ack";
-  mqtt.publish(topic.c_str(), buf);
+// Format command dari backend: {"pump":"on","duration":8} / {"pump":"off"} / {"humidifier":"on","duration":15}
+void applyChannel(JsonDocument& doc, const char* key, int pin, bool& state, unsigned long& offAt) {
+  const char* val = doc[key] | "";
+  if (strcasecmp(val, "on") == 0) {
+    int durationSec = doc["duration"] | 0;
+    state = true;
+    offAt = durationSec > 0 ? millis() + (unsigned long)durationSec * 1000UL : 0;
+  } else if (strcasecmp(val, "off") == 0) {
+    state = false;
+    offAt = 0;
+  } else {
+    return;
+  }
+  writeRelay(pin, state);
+  Serial.printf("[CMD] %s -> %s\n", key, state ? "ON" : "OFF");
+}
+
+void autoOff(int pin, bool& state, unsigned long& offAt, unsigned long now) {
+  if (offAt > 0 && (long)(now - offAt) >= 0) {
+    state = false;
+    offAt = 0;
+    writeRelay(pin, false);
+  }
 }
 
 void onMqttMessage(char* topic, byte* payload, unsigned int length) {
   StaticJsonDocument<256> doc;
-  DeserializationError err = deserializeJson(doc, payload, length);
-  if (err) return;
+  if (deserializeJson(doc, payload, length)) return;
 
-  const char* stateStr = doc["state"] | "OFF";
-  bool turnOn = (strcmp(stateStr, "ON") == 0);
-  int durationSec = doc["durationSec"] | 0;
-  const char* cmdId = doc["cmdId"] | "";
+  applyChannel(doc, "pump", PIN_RELAY_PUMP, statePump, pumpOffAt);
+  applyChannel(doc, "humidifier", PIN_RELAY_HUMIDIFIER, stateHum, humOffAt);
+  // Key MQTT tetap "relay3" karena backend mengirim channel relay3 untuk kipas
+  applyChannel(doc, "relay3", PIN_RELAY_FAN, stateFan, fanOffAt);
 
-  String t = String(topic);
-  if (t.endsWith("/cmd/pump")) {
-    statePump = turnOn;
-    writeRelay(PIN_RELAY_PUMP, statePump);
-    pumpOffAt = (turnOn && durationSec > 0) ? millis() + (unsigned long)durationSec * 1000UL : 0;
-  } else if (t.endsWith("/cmd/humidifier")) {
-    stateHum = turnOn;
-    writeRelay(PIN_RELAY_HUMIDIFIER, stateHum);
-    humOffAt = (turnOn && durationSec > 0) ? millis() + (unsigned long)durationSec * 1000UL : 0;
-  } else if (t.endsWith("/cmd/relay3")) {
-    stateR3 = turnOn;
-    writeRelay(PIN_RELAY_3, stateR3);
-  } else if (t.endsWith("/cmd/relay4")) {
-    stateR4 = turnOn;
-    writeRelay(PIN_RELAY_4, stateR4);
-  }
-
-  sendAck(cmdId, true);
+  // Backend mengonfirmasi command dari telemetry, jadi kirim telemetry secepatnya
+  lastTelemetryAt = 0;
 }
 
 void connectWiFi() {
@@ -131,21 +133,15 @@ void connectWiFi() {
 }
 
 void connectMqtt() {
-  String statusTopic = String(TOPIC_PREFIX) + "/status";
-  String willPayload = String("{\"deviceId\":\"") + DEVICE_ID + "\",\"online\":false}";
-
   while (!mqtt.connected()) {
     Serial.print("[MQTT] Menghubungkan ke broker...");
-    if (mqtt.connect(DEVICE_ID, nullptr, nullptr, statusTopic.c_str(), 1, true, willPayload.c_str())) {
+    // LWT "offline" (retained) dikirim broker otomatis bila ESP32 putus
+    if (mqtt.connect(DEVICE_ID, MQTT_USER, MQTT_PASS, TOPIC_STATUS.c_str(), 1, true, "offline")) {
       Serial.println(" OK");
-      String onlinePayload = String("{\"deviceId\":\"") + DEVICE_ID + "\",\"online\":true}";
-      mqtt.publish(statusTopic.c_str(), onlinePayload.c_str(), true);
-
-      mqtt.subscribe((String(TOPIC_PREFIX) + "/cmd/pump").c_str());
-      mqtt.subscribe((String(TOPIC_PREFIX) + "/cmd/humidifier").c_str());
-      mqtt.subscribe((String(TOPIC_PREFIX) + "/cmd/relay3").c_str());
-      mqtt.subscribe((String(TOPIC_PREFIX) + "/cmd/relay4").c_str());
+      mqtt.publish(TOPIC_STATUS.c_str(), "online", true);
+      mqtt.subscribe(TOPIC_COMMAND.c_str(), 1);
     } else {
+      // rc=5 = username/password salah, rc=-2 = IP broker/port tidak terjangkau
       Serial.print(" gagal rc=");
       Serial.println(mqtt.state());
       delay(3000);
@@ -164,22 +160,20 @@ void publishTelemetry() {
     return;
   }
 
+  // Nama field wajib sama dengan backend: temp, hum, soil (wajib), soil_raw, pump, humidifier, rssi
   StaticJsonDocument<320> doc;
-  doc["deviceId"] = DEVICE_ID;
-  doc["soilMoisture"] = round(soilPct * 10.0) / 10.0;
-  doc["soilRaw"] = soilRaw;
-  doc["temperature"] = round(temp * 10.0) / 10.0;
-  doc["humidity"] = round(hum * 10.0) / 10.0;
+  doc["temp"] = round(temp * 10.0) / 10.0;
+  doc["hum"] = round(hum * 10.0) / 10.0;
+  doc["soil"] = round(soilPct * 10.0) / 10.0;
+  doc["soil_raw"] = soilRaw;
   doc["pump"] = statePump;
   doc["humidifier"] = stateHum;
-  doc["relay3"] = stateR3;
-  doc["relay4"] = stateR4;
+  doc["relay3"] = stateFan;
   doc["rssi"] = WiFi.RSSI();
 
   char buf[320];
   serializeJson(doc, buf);
-  String topic = String(TOPIC_PREFIX) + "/telemetry";
-  mqtt.publish(topic.c_str(), buf);
+  mqtt.publish(TOPIC_TELEMETRY.c_str(), buf);
   Serial.println("[Telemetry] " + String(buf));
 }
 
@@ -198,18 +192,11 @@ void loop() {
   mqtt.loop();
 
   unsigned long now = millis();
-  if (pumpOffAt > 0 && now >= pumpOffAt) {
-    statePump = false;
-    pumpOffAt = 0;
-    writeRelay(PIN_RELAY_PUMP, false);
-  }
-  if (humOffAt > 0 && now >= humOffAt) {
-    stateHum = false;
-    humOffAt = 0;
-    writeRelay(PIN_RELAY_HUMIDIFIER, false);
-  }
+  autoOff(PIN_RELAY_PUMP, statePump, pumpOffAt, now);
+  autoOff(PIN_RELAY_HUMIDIFIER, stateHum, humOffAt, now);
+  autoOff(PIN_RELAY_FAN, stateFan, fanOffAt, now);
 
-  if (now - lastTelemetryAt >= 3000) {
+  if (lastTelemetryAt == 0 || now - lastTelemetryAt >= 3000) {
     lastTelemetryAt = now;
     publishTelemetry();
   }

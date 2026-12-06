@@ -23,8 +23,7 @@ def _all_settings(db: Session) -> dict:
     relays = get_setting_dict(db, "relays", {
         "relay1": {"name": "Pompa Air Mini", "function": "Penyiraman", "locked": True},
         "relay2": {"name": "USB Humidifier", "function": "Pengabut", "locked": True},
-        "relay3": {"name": "Relay 3 (Cadangan)", "function": "Kipas / Exhaust", "enabled": True},
-        "relay4": {"name": "Relay 4 (Cadangan)", "function": "Lampu Grow Light", "enabled": True},
+        "relay3": {"name": "Kipas", "function": "Exhaust / Pendingin", "enabled": True},
     })
     return {"reservoir": reservoir, "relays": relays}
 
@@ -99,7 +98,7 @@ def update_relays(
 ):
     current = _all_settings(db)["relays"]
     current["relay3"] = body.relay3.model_dump()
-    current["relay4"] = body.relay4.model_dump()
+    current.pop("relay4", None)  # bersihkan relay4 lama yang mungkin tersimpan di DB
     set_setting_dict(db, "relays", current)
     ws_manager.broadcast_threadsafe("settings:update", {"relays": current})
     return current

@@ -65,7 +65,7 @@ def send_control_command(
     if norm_state not in ("on", "off"):
         raise HTTPException(status_code=400, detail="State harus 'on' atau 'off'.")
 
-    if channel not in ("pump", "humidifier", "relay3", "relay4"):
+    if channel not in ("pump", "humidifier", "relay3"):
         raise HTTPException(status_code=400, detail=f"Channel tidak dikenal: {channel}")
 
     # Aturan keselamatan 1: ON wajib menyertakan durasi & maks 20 detik
@@ -148,9 +148,11 @@ def send_control_command(
     return cmd_record
 
 
-def confirm_pending_from_telemetry(device_id: str, pump_state: bool, humidifier_state: bool) -> None:
+def confirm_pending_from_telemetry(
+    device_id: str, pump_state: bool, humidifier_state: bool, fan_state: bool = False
+) -> None:
     """Ubah status command dari pending -> confirmed saat telemetry cocok."""
-    checks = [("pump", pump_state), ("humidifier", humidifier_state)]
+    checks = [("pump", pump_state), ("humidifier", humidifier_state), ("relay3", fan_state)]
     confirmed_list = []
     with _lock:
         for ch, actual_on in checks:

@@ -9,8 +9,7 @@ const PINOUT_ROWS = [
   { fn: 'Soil moisture (analog, ADC1)', header: 'SOIL / IN', gpio: 'GPIO33' },
   { fn: 'Relay channel 1 (pompa)', header: 'RELAY1 / IN pertama', gpio: 'GPIO27' },
   { fn: 'Relay channel 2 (humidifier)', header: 'RELAY1 / IN kedua', gpio: 'GPIO13' },
-  { fn: 'Relay channel 3 (cadangan)', header: 'RELAY2 / IN1', gpio: 'GPIO25' },
-  { fn: 'Relay channel 4 (cadangan)', header: 'RELAY2 / IN2', gpio: 'GPIO26' },
+  { fn: 'Relay channel 3 (kipas)', header: 'RELAY2 / IN1', gpio: 'GPIO25' },
 ];
 
 const MQTT_TOPICS = [
@@ -42,8 +41,7 @@ export default function DevicesPage() {
   });
   const [calibrateMl, setCalibrateMl] = useState(150);
   const [relaysForm, setRelaysForm] = useState({
-    relay3: { name: 'Relay 3 (Cadangan)', function: 'Kipas / Exhaust', enabled: true },
-    relay4: { name: 'Relay 4 (Cadangan)', function: 'Lampu Grow Light', enabled: true },
+    relay3: { name: 'Kipas', function: 'Exhaust / Pendingin', enabled: true },
   });
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -59,7 +57,6 @@ export default function DevicesPage() {
     if (settings?.relays) {
       setRelaysForm({
         relay3: settings.relays.relay3 || relaysForm.relay3,
-        relay4: settings.relays.relay4 || relaysForm.relay4,
       });
     }
   }, [settings]);
@@ -129,7 +126,7 @@ export default function DevicesPage() {
         method: 'PUT',
         body: JSON.stringify(relaysForm),
       });
-      setMsg('Konfigurasi Relay 3 & 4 berhasil disimpan.');
+      setMsg('Konfigurasi kipas berhasil disimpan.');
     } catch (error) {
       setErr(error.message);
     }
@@ -198,7 +195,7 @@ export default function DevicesPage() {
         </div>
       </div>
 
-      {/* Reservoir, Kalibrasi & Relay 3-4 */}
+      {/* Reservoir, Kalibrasi & Kipas */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <form
           onSubmit={saveReservoir}
@@ -295,14 +292,14 @@ export default function DevicesPage() {
           className="rounded-2xl border border-emerald-400/15 bg-[#0a1f16]/80 p-5 shadow-xl backdrop-blur-md"
         >
           <h2 className="text-sm font-semibold text-emerald-100">
-            Konfigurasi Relay Cadangan (CH 3 & CH 4)
+            Konfigurasi Kipas (CH 3)
           </h2>
           <p className="mt-1 text-xs text-emerald-200/65">
-            Ubah nama dan fungsi channel cadangan di PCB (RELAY2 IN1 & IN2) tanpa mengubah kode.
+            Ubah nama dan fungsi channel kipas di PCB (RELAY2 IN1) tanpa mengubah kode.
           </p>
 
           <div className="mt-3 space-y-3 text-xs">
-            {['relay3', 'relay4'].map((key, idx) => (
+            {['relay3'].map((key, idx) => (
               <div key={key} className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block text-[11px] text-emerald-200/70">

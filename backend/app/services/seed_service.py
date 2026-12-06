@@ -97,8 +97,7 @@ def seed_initial_data(db: Session) -> None:
     set_setting_dict(db, "relays", {
         "relay1": {"name": "Pompa Air Mini", "function": "Penyiraman", "locked": True},
         "relay2": {"name": "USB Humidifier", "function": "Pengabut", "locked": True},
-        "relay3": {"name": "Relay 3 (Cadangan)", "function": "Kipas / Exhaust", "enabled": True},
-        "relay4": {"name": "Relay 4 (Cadangan)", "function": "Lampu Grow Light", "enabled": True},
+        "relay3": {"name": "Kipas", "function": "Exhaust / Pendingin", "enabled": True},
     })
 
     # 6. Riwayat 24 jam terakhir (tiap 15 menit = 96 titik)

@@ -82,8 +82,7 @@ class RelayChannelConfig(BaseModel):
 
 
 class RelaysUpdate(BaseModel):
-    relay3: RelayChannelConfig
-    relay4: RelayChannelConfig
+    relay3: RelayChannelConfig  # relay3 = kipas
 
 
 class ReadingOut(BaseModel):

@@ -21,8 +21,7 @@ export function SocketProvider({ children }) {
     relays: {
       relay1: { name: 'Pompa Air Mini', function: 'Penyiraman', locked: true },
       relay2: { name: 'USB Humidifier', function: 'Pengabut', locked: true },
-      relay3: { name: 'Relay 3 (Cadangan)', function: 'Kipas / Exhaust', enabled: true },
-      relay4: { name: 'Relay 4 (Cadangan)', function: 'Lampu Grow Light', enabled: true },
+      relay3: { name: 'Kipas', function: 'Exhaust / Pendingin', enabled: true },
     },
   });
   const [commandsByChannel, setCommandsByChannel] = useState({});

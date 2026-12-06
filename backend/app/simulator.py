@@ -21,11 +21,9 @@ _state = {
     "pump": False,
     "humidifier": False,
     "relay3": False,
-    "relay4": False,
     "pump_off_at": 0.0,
     "hum_off_at": 0.0,
     "r3_off_at": 0.0,
-    "r4_off_at": 0.0,
 }
 
 
@@ -47,7 +45,6 @@ def _on_sim_message(client, userdata, msg):
         ("pump", "pump_off_at"),
         ("humidifier", "hum_off_at"),
         ("relay3", "r3_off_at"),
-        ("relay4", "r4_off_at"),
     ):
         if ch in data:
             val = str(data[ch]).lower()
@@ -93,7 +90,6 @@ def _simulator_loop() -> None:
                 ("pump", "pump_off_at"),
                 ("humidifier", "hum_off_at"),
                 ("relay3", "r3_off_at"),
-                ("relay4", "r4_off_at"),
             ):
                 if _state[ch] and _state[off_key] > 0 and now >= _state[off_key]:
                     _state[ch] = False
@@ -123,6 +119,7 @@ def _simulator_loop() -> None:
                 "soil_raw": int(2900 - soil_val * 16),
                 "pump": _state["pump"],
                 "humidifier": _state["humidifier"],
+                "relay3": _state["relay3"],
                 "rssi": -56 - random.randint(0, 6),
                 "sim": True,
             }
