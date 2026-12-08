@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_user
 from app.database import get_db
 from app.models import Alert, User
+from app.services.ws_manager import ws_manager
 
 router = APIRouter(prefix="/api/alerts", tags=["Alerts"])
 
@@ -32,4 +33,5 @@ def acknowledge_alert(
     alert.acknowledged = True
     db.commit()
     db.refresh(alert)
+    ws_manager.broadcast_threadsafe("alert:ack", {"id": alert.id})
     return alert

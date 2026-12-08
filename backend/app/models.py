@@ -83,7 +83,7 @@ class Threshold(Base):
     temp_max = Column(Float, default=30.0, nullable=False)
     hum_min = Column(Float, default=60.0, nullable=False)
     max_pump_duration = Column(Integer, default=20, nullable=False)
-    cooldown_minutes = Column(Integer, default=10, nullable=False)
+    cooldown_minutes = Column(Integer, default=10, nullable=False)  # tidak dipakai lagi; dibiarkan agar tabel lama (NOT NULL) tetap bisa di-insert
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
 
 

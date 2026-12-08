@@ -67,7 +67,6 @@ Endpoint baca-saja bersifat publik, sedangkan endpoint kontrol (`POST /api/pump`
 | `MQTT_USERNAME`, `MQTT_PASSWORD` | `gpms_mqtt`, `gpms_mqtt_secret` | Kredensial login Mosquitto |
 | `DEVICE_ID` | `esp32-01` | ID perangkat utama |
 | `SIMULATOR` | `true` | `true` = simulator aktif; `false` = nonaktif |
-| `DEMO_MODE` | `true` | `true` = cooldown auto 1 menit; `false` = 10 menit |
 | `HUMIDIFIER_AUTO_ENABLED` | `true` | Aktif/nonaktifkan kontrol otomatis humidifier |
 | `RETENTION_DAYS` | `30` | Job harian menghapus `readings` lebih tua dari N hari |
 | `JWT_SECRET` | — | Secret key JWT |
@@ -81,6 +80,20 @@ Endpoint baca-saja bersifat publik, sedangkan endpoint kontrol (`POST /api/pump`
 - Saat `SIMULATOR=true`, simulator internal terhubung ke Mosquitto sebagai `esp32-01`, mem-publish telemetry setiap 3 detik, dan merespons topik `command`.
 - Begitu ESP32 asli mengirim telemetry ke `greenhouse/esp32-01/telemetry` (tanpa field `"sim": true`), simulator **otomatis berhenti** untuk `device_id` tersebut dan badge UI berubah dari **Seed simulation** menjadi **Live · ESP32**.
 - Untuk mematikan simulator secara permanen, set `SIMULATOR=false` di `.env`.
+
+---
+
+## Aturan Kontrol Otomatis (mode `auto`)
+
+Dievaluasi di backend setiap telemetry masuk (±3 detik). Nilai ambang bisa diubah dari halaman Plants (default Pakcoy).
+
+| Aktuator | Menyala saat | Durasi | Mati lebih awal saat |
+|---|---|---|---|
+| Pompa (relay 1) | soil < `soil_min` (60%) | 8 detik | soil ≥ `soil_max` (80%) |
+| Humidifier (relay 2) | kelembaban udara < `hum_min` (60%) | 15 detik | — (habis durasi) |
+| Kipas (relay 3) | suhu > `temp_max` (30°C) | 20 detik | suhu ≤ `temp_max` − 1°C |
+
+Berlaku untuk semua aktuator: durasi maksimal 20 detik per perintah dan kontrol manual menunda aturan otomatis selama durasi manualnya berjalan. Tidak ada jeda (*cooldown*): selama kondisi masih terpenuhi, aktuator langsung dinyalakan lagi begitu durasinya habis.
 
 ---
 

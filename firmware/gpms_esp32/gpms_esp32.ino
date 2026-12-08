@@ -17,10 +17,10 @@
 // ===================== KONFIGURASI WIFI & MQTT =====================
 const char* WIFI_SSID     = "eepisGuest";
 const char* WIFI_PASS     = "eepisapguest";
-const char* MQTT_BROKER   = "10.253.55.46"; // IP LAN komputer yang menjalankan Docker Mosquitto (cek: ipconfig)
+const char* MQTT_BROKER   = "20.24.226.132"; // IP LAN komputer yang menjalankan Docker Mosquitto (cek: ipconfig)
 const int   MQTT_PORT     = 1883;
-const char* MQTT_USER     = "gpms_mqtt";        // = MQTT_USERNAME di .env (broker menolak anonymous)
-const char* MQTT_PASS     = "gpms_mqtt_secret"; // = MQTT_PASSWORD di .env
+const char* MQTT_USER     = "gpms";        // = MQTT_USERNAME di .env (broker menolak anonymous)
+const char* MQTT_PASS     = "gpms_secret"; // = MQTT_PASSWORD di .env
 const char* DEVICE_ID     = "esp32-01";         // = DEVICE_ID di .env
 
 // Topik harus sama dengan backend: greenhouse/{device_id}/{telemetry|command|status}

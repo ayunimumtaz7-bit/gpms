@@ -43,7 +43,6 @@ class ThresholdUpdate(BaseModel):
     temp_max: float = Field(ge=0, le=60)
     hum_min: float = Field(ge=0, le=100)
     max_pump_duration: int = Field(ge=1, le=20)
-    cooldown_minutes: int = Field(ge=1, le=1440)
 
 
 class PlantCreate(BaseModel):

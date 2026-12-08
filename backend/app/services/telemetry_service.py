@@ -8,16 +8,15 @@ from app.models import Alert, Device, Reading, Threshold
 from app.services.control_service import (
     DEFAULT_AUTO_DURATION_SEC,
     confirm_pending_from_telemetry,
-    get_cooldown_seconds,
-    get_last_auto_time,
     is_manual_override_active,
-    mark_auto_time,
     send_control_command,
 )
 from app.services.seed_service import get_setting_dict
 from app.services.ws_manager import ws_manager
 
 logger = logging.getLogger("gpms.telemetry")
+
+FAN_HYSTERESIS_C = 1.0  # kipas mati otomatis saat suhu <= temp_max - 1°C
 
 # Callback untuk menghentikan simulator bila perangkat asli mengirim data
 _stop_sim_fn = None
@@ -145,7 +144,7 @@ def process_telemetry_payload(db: Session, device_id: str, payload: dict) -> Non
     })
 
     if device.mode == "auto" and threshold:
-        _evaluate_auto_control(db, device_id, soil, hum, pump, humidifier, threshold, reservoir)
+        _evaluate_auto_control(db, device_id, soil, hum, temp, pump, humidifier, fan, threshold, reservoir)
 
     # Evaluasi alert (1 alert aktif per jenis)
     if threshold:
@@ -209,15 +208,13 @@ def _evaluate_auto_control(
     device_id: str,
     soil: float,
     hum: float,
+    temp: float,
     pump_on: bool,
     hum_on: bool,
+    fan_on: bool,
     threshold: Threshold,
     reservoir: dict,
 ) -> None:
-    import time
-    now_mono = time.monotonic()
-    cooldown_sec = get_cooldown_seconds(threshold)
-
     # 1. Pompa otomatis (hormati override manual)
     if not is_manual_override_active(device_id, "pump"):
         if pump_on and soil >= threshold.soil_max:
@@ -226,27 +223,35 @@ def _evaluate_auto_control(
                 reason=f"Soil moisture mencapai {soil:.1f}% (>= {threshold.soil_max:.0f}%)"
             )
         elif not pump_on and soil < threshold.soil_min:
-            last_auto = get_last_auto_time(device_id, "pump")
-            if now_mono - last_auto >= cooldown_sec:
-                dur = min(DEFAULT_AUTO_DURATION_SEC, threshold.max_pump_duration, 20)
-                mark_auto_time(device_id, "pump")
-                send_control_command(
-                    db, device_id, "pump", "on", dur, source="auto",
-                    reason=f"Soil moisture {soil:.1f}% < {threshold.soil_min:.0f}% (auto {dur}s)"
-                )
+            dur = min(DEFAULT_AUTO_DURATION_SEC, threshold.max_pump_duration, 20)
+            send_control_command(
+                db, device_id, "pump", "on", dur, source="auto",
+                reason=f"Soil moisture {soil:.1f}% < {threshold.soil_min:.0f}% (auto {dur}s)"
+            )
 
     # 2. Humidifier otomatis (bisa dimatikan lewat setting)
     hum_auto_enabled = bool(reservoir.get("humidifier_auto_enabled", settings.humidifier_auto_enabled))
     if hum_auto_enabled and not is_manual_override_active(device_id, "humidifier"):
         if not hum_on and hum < threshold.hum_min:
-            last_hum = get_last_auto_time(device_id, "humidifier")
-            if now_mono - last_hum >= cooldown_sec:
-                dur = min(15, threshold.max_pump_duration, 20)
-                mark_auto_time(device_id, "humidifier")
-                send_control_command(
-                    db, device_id, "humidifier", "on", dur, source="auto",
-                    reason=f"Kelembaban {hum:.1f}% < {threshold.hum_min:.0f}% (auto {dur}s)"
-                )
+            dur = min(15, threshold.max_pump_duration, 20)
+            send_control_command(
+                db, device_id, "humidifier", "on", dur, source="auto",
+                reason=f"Kelembaban {hum:.1f}% < {threshold.hum_min:.0f}% (auto {dur}s)"
+            )
+
+    # 3. Kipas (relay3) otomatis saat suhu panas; histeresis 1°C agar tidak nyala-mati di sekitar batas
+    if not is_manual_override_active(device_id, "relay3"):
+        if fan_on and temp <= threshold.temp_max - FAN_HYSTERESIS_C:
+            send_control_command(
+                db, device_id, "relay3", "off", None, source="auto",
+                reason=f"Suhu turun ke {temp:.1f}°C (<= {threshold.temp_max - FAN_HYSTERESIS_C:.0f}°C)"
+            )
+        elif not fan_on and temp > threshold.temp_max:
+            dur = min(20, threshold.max_pump_duration)
+            send_control_command(
+                db, device_id, "relay3", "on", dur, source="auto",
+                reason=f"Suhu {temp:.1f}°C > {threshold.temp_max:.0f}°C, kipas menyala (auto {dur}s)"
+            )
 
 
 def handle_device_status_message(db: Session, device_id: str, online: bool) -> None:

@@ -107,7 +107,6 @@ export default function IsometricGarden({
   onSelectPlant,
   pumpOn,
   humidifierOn,
-  reservoir,
 }) {
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
@@ -117,10 +116,7 @@ export default function IsometricGarden({
 
   const flowActive = pumpOn || previewFlow;
 
-  const cap = Number(reservoir?.capacity_liters ?? reservoir?.capacityLiters ?? 20);
-  const rem = Number(reservoir?.remaining_liters ?? reservoir?.remainingLiters ?? 15);
-  const fillRatio = Math.max(0.05, Math.min(1, rem / cap));
-  const waterHeight = Math.round(52 * fillRatio);
+  const waterHeight = 39; // tangki hanya dekorasi, isi tetap ~75%
 
   const handlePointerDown = (e) => {
     dragging.current = true;
@@ -317,16 +313,6 @@ export default function IsometricGarden({
                 strokeOpacity="0.75"
                 strokeWidth="1.2"
               />
-              <text
-                x="0"
-                y="49"
-                textAnchor="middle"
-                fontSize="9"
-                fill="#99f6e4"
-                opacity="0.85"
-              >
-                {rem.toFixed(1)}/{cap} L
-              </text>
             </g>
 
             {/* Pipa irigasi dari tangki reservoir ke tanaman */}

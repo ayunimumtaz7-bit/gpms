@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Cpu, Waves, RefreshCw, Save, Wifi, WifiOff, Gauge } from 'lucide-react';
+import { Cpu, Save, Wifi, WifiOff } from 'lucide-react';
 import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSocketData } from '../context/SocketContext.jsx';
@@ -34,12 +34,6 @@ export default function DevicesPage() {
   const { user, setLoginModalOpen } = useAuth();
   const { devices, settings } = useSocketData();
 
-  const [resForm, setResForm] = useState({
-    capacity_liters: 20,
-    flow_rate_ml_per_sec: 50,
-    humidifier_auto_enabled: true,
-  });
-  const [calibrateMl, setCalibrateMl] = useState(150);
   const [relaysForm, setRelaysForm] = useState({
     relay3: { name: 'Kipas', function: 'Exhaust / Pendingin', enabled: true },
   });
@@ -47,13 +41,6 @@ export default function DevicesPage() {
   const [err, setErr] = useState('');
 
   useEffect(() => {
-    if (settings?.reservoir) {
-      setResForm({
-        capacity_liters: settings.reservoir.capacity_liters ?? 20,
-        flow_rate_ml_per_sec: settings.reservoir.flow_rate_ml_per_sec ?? 50,
-        humidifier_auto_enabled: settings.reservoir.humidifier_auto_enabled ?? true,
-      });
-    }
     if (settings?.relays) {
       setRelaysForm({
         relay3: settings.relays.relay3 || relaysForm.relay3,
@@ -67,53 +54,6 @@ export default function DevicesPage() {
       return false;
     }
     return true;
-  };
-
-  const saveReservoir = async (e) => {
-    e.preventDefault();
-    if (!ensureAuth()) return;
-    setMsg('');
-    setErr('');
-    try {
-      await apiFetch('/api/settings', {
-        method: 'PUT',
-        body: JSON.stringify({
-          capacity_liters: Number(resForm.capacity_liters),
-          flow_rate_ml_per_sec: Number(resForm.flow_rate_ml_per_sec),
-          humidifier_auto_enabled: Boolean(resForm.humidifier_auto_enabled),
-        }),
-      });
-      setMsg('Pengaturan reservoir & humidifier disimpan.');
-    } catch (error) {
-      setErr(error.message);
-    }
-  };
-
-  const refillReservoir = async () => {
-    if (!ensureAuth()) return;
-    setMsg('');
-    setErr('');
-    try {
-      await apiFetch('/api/settings/refill', { method: 'POST' });
-      setMsg('Reservoir ditandai sudah diisi ulang penuh.');
-    } catch (error) {
-      setErr(error.message);
-    }
-  };
-
-  const calibratePump = async () => {
-    if (!ensureAuth()) return;
-    setMsg('');
-    setErr('');
-    try {
-      const res = await apiFetch('/api/settings/calibrate-pump', {
-        method: 'POST',
-        body: JSON.stringify({ ml: Number(calibrateMl), duration_sec: 10 }),
-      });
-      setMsg(`Kalibrasi tersimpan: debit pompa ${res.flow_rate_ml_per_sec} mL/detik.`);
-    } catch (error) {
-      setErr(error.message);
-    }
   };
 
   const saveRelays = async (e) => {
@@ -135,9 +75,9 @@ export default function DevicesPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-bold text-emerald-50">Perangkat ESP32, Reservoir & Wiring</h1>
+        <h1 className="text-xl font-bold text-emerald-50">Perangkat ESP32 & Wiring</h1>
         <p className="text-xs text-emerald-200/65">
-          Status perangkat IoT, kalibrasi debit pompa, relay cadangan, dan kontrak MQTT
+          Status perangkat IoT, konfigurasi kipas, dan kontrak MQTT
         </p>
       </div>
 
@@ -152,140 +92,49 @@ export default function DevicesPage() {
         </div>
       )}
 
-      {/* Daftar Perangkat */}
-      <div className="rounded-2xl border border-emerald-400/15 bg-[#0a1f16]/80 p-5 shadow-xl backdrop-blur-md">
-        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-emerald-100">
-          <Cpu className="h-4 w-4 text-emerald-400" />
-          Daftar Perangkat Terdaftar
-        </h2>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {devices.map((d) => (
-            <div
-              key={d.id}
-              className="flex items-center justify-between rounded-xl border border-emerald-400/15 bg-[#071811] p-4"
-            >
-              <div className="flex items-center gap-3">
-                {d.online ? (
-                  <Wifi className="h-5 w-5 text-emerald-400" />
-                ) : (
-                  <WifiOff className="h-5 w-5 text-rose-400" />
-                )}
-                <div>
-                  <p className="text-sm font-semibold text-emerald-50">
-                    {d.name} <span className="text-xs text-emerald-300/70">({d.id})</span>
-                  </p>
-                  <p className="text-xs text-emerald-200/60">
-                    Last seen:{' '}
-                    {d.last_seen ? new Date(d.last_seen).toLocaleString('id-ID') : 'Belum pernah'}{' '}
-                    · RSSI: {d.rssi ?? '—'} dBm
-                  </p>
-                </div>
-              </div>
-              <span
-                className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                  d.online
-                    ? 'bg-emerald-400/20 text-emerald-200'
-                    : 'bg-rose-400/20 text-rose-200'
-                }`}
-              >
-                {d.online ? 'Online' : 'Offline'}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Reservoir, Kalibrasi & Kipas */}
+      {/* Daftar Perangkat & Kipas */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <form
-          onSubmit={saveReservoir}
-          className="rounded-2xl border border-emerald-400/15 bg-[#0a1f16]/80 p-5 shadow-xl backdrop-blur-md"
-        >
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-emerald-100">
-              <Waves className="h-4 w-4 text-teal-300" />
-              Pengaturan Reservoir & Kalibrasi Pompa
-            </h2>
-            <button
-              type="button"
-              onClick={refillReservoir}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-teal-400/35 bg-teal-500/15 px-3 py-1.5 text-xs font-semibold text-teal-200 hover:bg-teal-500/25"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Reservoir diisi ulang
-            </button>
+        <div className="rounded-2xl border border-emerald-400/15 bg-[#0a1f16]/80 p-5 shadow-xl backdrop-blur-md">
+          <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-emerald-100">
+            <Cpu className="h-4 w-4 text-emerald-400" />
+            Daftar Perangkat Terdaftar
+          </h2>
+          <div className="space-y-3">
+            {devices.map((d) => (
+              <div
+                key={d.id}
+                className="flex items-center justify-between rounded-xl border border-emerald-400/15 bg-[#071811] p-4"
+              >
+                <div className="flex items-center gap-3">
+                  {d.online ? (
+                    <Wifi className="h-5 w-5 text-emerald-400" />
+                  ) : (
+                    <WifiOff className="h-5 w-5 text-rose-400" />
+                  )}
+                  <div>
+                    <p className="text-sm font-semibold text-emerald-50">
+                      {d.name} <span className="text-xs text-emerald-300/70">({d.id})</span>
+                    </p>
+                    <p className="text-xs text-emerald-200/60">
+                      Last seen:{' '}
+                      {d.last_seen ? new Date(d.last_seen).toLocaleString('id-ID') : 'Belum pernah'}{' '}
+                      · RSSI: {d.rssi ?? '—'} dBm
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                    d.online
+                      ? 'bg-emerald-400/20 text-emerald-200'
+                      : 'bg-rose-400/20 text-rose-200'
+                  }`}
+                >
+                  {d.online ? 'Online' : 'Offline'}
+                </span>
+              </div>
+            ))}
           </div>
-
-          <p className="mt-2 text-xs text-emerald-200/70">
-            Sisa saat ini:{' '}
-            <strong className="text-teal-200">
-              {Number(settings?.reservoir?.remaining_liters ?? 15).toFixed(2)} L
-            </strong>
-          </p>
-
-          <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
-            <div>
-              <label className="block text-[11px] text-emerald-200/70">Kapasitas Total (L)</label>
-              <input
-                type="number"
-                step="0.5"
-                min="1"
-                value={resForm.capacity_liters}
-                onChange={(e) => setResForm({ ...resForm, capacity_liters: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-emerald-400/20 bg-[#06120d] px-3 py-2 text-emerald-50"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] text-emerald-200/70">Debit Pompa (mL/detik)</label>
-              <input
-                type="number"
-                step="1"
-                min="1"
-                value={resForm.flow_rate_ml_per_sec}
-                onChange={(e) => setResForm({ ...resForm, flow_rate_ml_per_sec: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-emerald-400/20 bg-[#06120d] px-3 py-2 text-emerald-50"
-              />
-            </div>
-          </div>
-
-          <label className="mt-3 flex items-center gap-2 text-xs text-emerald-200/80">
-            <input
-              type="checkbox"
-              checked={resForm.humidifier_auto_enabled}
-              onChange={(e) => setResForm({ ...resForm, humidifier_auto_enabled: e.target.checked })}
-              className="rounded border-emerald-400/30 bg-[#06120d]"
-            />
-            Aktifkan kontrol otomatis Humidifier
-          </label>
-
-          <button
-            type="submit"
-            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-emerald-950 hover:bg-emerald-400"
-          >
-            <Save className="h-3.5 w-3.5" />
-            Simpan Reservoir
-          </button>
-
-          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-emerald-400/15 pt-3 text-xs">
-            <Gauge className="h-4 w-4 text-sky-300" />
-            <span className="text-emerald-200/75">Kalibrasi (10 detik ke gelas ukur):</span>
-            <input
-              type="number"
-              min={10}
-              value={calibrateMl}
-              onChange={(e) => setCalibrateMl(e.target.value)}
-              className="w-20 rounded-lg border border-emerald-400/20 bg-[#06120d] px-2 py-1 text-emerald-50"
-            />
-            <span className="text-emerald-200/75">mL</span>
-            <button
-              type="button"
-              onClick={calibratePump}
-              className="ml-auto rounded-lg border border-sky-400/35 bg-sky-500/15 px-3 py-1 font-medium text-sky-200 hover:bg-sky-500/25"
-            >
-              Hitung Debit
-            </button>
-          </div>
-        </form>
+        </div>
 
         <form
           onSubmit={saveRelays}
@@ -395,7 +244,7 @@ export default function DevicesPage() {
                   <code className="font-semibold text-emerald-300">{t.topic}</code>
                   <span className="text-[10px] text-emerald-200/60">{t.dir}</span>
                 </div>
-                <pre className="mt-1 overflow-x-auto text-[11px] text-emerald-100/75">
+                <pre className="mt-1 whitespace-pre-wrap break-all text-[11px] text-emerald-100/75">
                   {t.payload}
                 </pre>
               </div>

@@ -1,15 +1,11 @@
-import { Droplets, Thermometer, Wind, Gauge, Waves } from 'lucide-react';
+import { Droplets, Thermometer, Wind, Gauge } from 'lucide-react';
 
 export default function SelectedPlantPanel({
   plants,
   selectedPlant,
   onSelectPlant,
   latestReading,
-  reservoir,
 }) {
-  const cap = Number(reservoir?.capacity_liters ?? 20);
-  const rem = Number(reservoir?.remaining_liters ?? 15);
-
   const soil = latestReading ? `${Number(latestReading.soil_moisture).toFixed(1)}%` : '—';
   const temp = latestReading ? `${Number(latestReading.temperature).toFixed(1)}°C` : '—';
   const hum = latestReading ? `${Number(latestReading.humidity).toFixed(1)}%` : '—';
@@ -73,16 +69,6 @@ export default function SelectedPlantPanel({
                 >
                   {pumpOn ? 'On' : 'Off'}
                 </span>
-              </dd>
-            </div>
-
-            <div className="flex items-center justify-between py-2.5">
-              <dt className="flex items-center gap-2 text-emerald-100/75">
-                <Waves className="h-4 w-4 text-teal-300" />
-                Reservoir estimate
-              </dt>
-              <dd className="font-semibold text-teal-200">
-                {rem.toFixed(1)}/{cap} L
               </dd>
             </div>
           </dl>
