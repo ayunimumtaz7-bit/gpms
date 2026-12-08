@@ -6,6 +6,7 @@ from app.config import settings
 from app.database import get_db
 from app.models import Threshold, User
 from app.schemas import ThresholdUpdate
+from app.services.ws_manager import ws_manager
 
 router = APIRouter(prefix="/api/thresholds", tags=["Thresholds"])
 
@@ -43,7 +44,15 @@ def update_thresholds(
     t.temp_max = body.temp_max
     t.hum_min = body.hum_min
     t.max_pump_duration = body.max_pump_duration
-    t.cooldown_minutes = body.cooldown_minutes
     db.commit()
     db.refresh(t)
+    ws_manager.broadcast_threadsafe("thresholds:update", {
+        "device_id": t.device_id,
+        "soil_min": t.soil_min,
+        "soil_max": t.soil_max,
+        "temp_min": t.temp_min,
+        "temp_max": t.temp_max,
+        "hum_min": t.hum_min,
+        "max_pump_duration": t.max_pump_duration,
+    })
     return t

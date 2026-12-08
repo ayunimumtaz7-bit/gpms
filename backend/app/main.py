@@ -174,7 +174,6 @@ def _build_snapshot() -> dict:
                 "temp_max": thresh.temp_max,
                 "hum_min": thresh.hum_min,
                 "max_pump_duration": thresh.max_pump_duration,
-                "cooldown_minutes": thresh.cooldown_minutes,
             }
             if thresh
             else None

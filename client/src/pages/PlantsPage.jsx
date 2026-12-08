@@ -24,7 +24,6 @@ export default function PlantsPage() {
     temp_max: 30,
     hum_min: 60,
     max_pump_duration: 20,
-    cooldown_minutes: 10,
   });
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -39,7 +38,6 @@ export default function PlantsPage() {
         temp_max: thresholds.temp_max ?? 30,
         hum_min: thresholds.hum_min ?? 60,
         max_pump_duration: thresholds.max_pump_duration ?? 20,
-        cooldown_minutes: thresholds.cooldown_minutes ?? 10,
       });
     }
   }, [thresholds]);
@@ -117,7 +115,6 @@ export default function PlantsPage() {
           temp_max: Number(threshForm.temp_max),
           hum_min: Number(threshForm.hum_min),
           max_pump_duration: Number(threshForm.max_pump_duration),
-          cooldown_minutes: Number(threshForm.cooldown_minutes),
         }),
       });
       setThresholds(updated);
@@ -218,16 +215,6 @@ export default function PlantsPage() {
               max={20}
               value={threshForm.max_pump_duration}
               onChange={(e) => setThreshForm({ ...threshForm, max_pump_duration: e.target.value })}
-              className="mt-1 w-full rounded-xl border border-emerald-400/20 bg-[#06120d] px-2.5 py-2 text-emerald-50"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] text-emerald-200/70">Cooldown (mnt)</label>
-            <input
-              type="number"
-              min={1}
-              value={threshForm.cooldown_minutes}
-              onChange={(e) => setThreshForm({ ...threshForm, cooldown_minutes: e.target.value })}
               className="mt-1 w-full rounded-xl border border-emerald-400/20 bg-[#06120d] px-2.5 py-2 text-emerald-50"
             />
           </div>

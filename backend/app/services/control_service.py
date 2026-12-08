@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.config import settings
 from app.models import Device, PumpEvent, Threshold
 from app.services.seed_service import get_setting_dict, set_setting_dict
 from app.services.ws_manager import ws_manager
@@ -17,7 +16,6 @@ DEFAULT_AUTO_DURATION_SEC = 8
 _lock = threading.Lock()
 _pending_commands: dict[str, dict] = {}   # key: f"{device_id}:{channel}"
 _manual_until: dict[str, float] = {}       # key: f"{device_id}:{channel}" -> monotonic timestamp
-_last_auto_at: dict[str, float] = {}       # key: f"{device_id}:{channel}" -> monotonic timestamp
 
 # Callback untuk publish MQTT (diisi oleh mqtt_client)
 _mqtt_publish_fn = None
@@ -32,23 +30,6 @@ def is_manual_override_active(device_id: str, channel: str = "pump") -> bool:
     with _lock:
         until = _manual_until.get(f"{device_id}:{channel}", 0.0)
         return time.monotonic() < until
-
-
-def get_last_auto_time(device_id: str, channel: str = "pump") -> float:
-    with _lock:
-        return _last_auto_at.get(f"{device_id}:{channel}", 0.0)
-
-
-def mark_auto_time(device_id: str, channel: str = "pump") -> None:
-    with _lock:
-        _last_auto_at[f"{device_id}:{channel}"] = time.monotonic()
-
-
-def get_cooldown_seconds(threshold: Threshold | None) -> int:
-    if settings.demo_mode:
-        return 60  # DEMO_MODE=true memakai cooldown 1 menit
-    minutes = threshold.cooldown_minutes if threshold else 10
-    return max(60, int(minutes) * 60)
 
 
 def send_control_command(
@@ -68,23 +49,30 @@ def send_control_command(
     if channel not in ("pump", "humidifier", "relay3"):
         raise HTTPException(status_code=400, detail=f"Channel tidak dikenal: {channel}")
 
-    # Aturan keselamatan 1: ON wajib menyertakan durasi & maks 20 detik
+    # Aturan keselamatan 1: Pompa & Humidifier ON wajib durasi 1-20 detik (batas mutlak & threshold).
+    # Relay3 (kipas) boleh menyala kontinu (duration=None) atau memakai timer 1-3600 detik.
     if norm_state == "on":
-        if duration is None:
+        if channel in ("pump", "humidifier"):
+            if duration is None:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Perintah ON wajib menyertakan durasi (1-20 detik).",
+                )
+            if duration < 1 or duration > MAX_PUMP_DURATION_SEC:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Durasi harus antara 1 sampai {MAX_PUMP_DURATION_SEC} detik (batas maksimum mutlak).",
+                )
+            threshold = db.query(Threshold).filter(Threshold.device_id == device_id).first()
+            if threshold and duration > threshold.max_pump_duration:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Durasi melebihi batas threshold ({threshold.max_pump_duration} detik).",
+                )
+        elif duration is not None and (duration < 1 or duration > 3600):
             raise HTTPException(
                 status_code=400,
-                detail="Perintah ON wajib menyertakan durasi (1-20 detik).",
-            )
-        if duration < 1 or duration > MAX_PUMP_DURATION_SEC:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Durasi harus antara 1 sampai {MAX_PUMP_DURATION_SEC} detik (batas maksimum mutlak).",
-            )
-        threshold = db.query(Threshold).filter(Threshold.device_id == device_id).first()
-        if threshold and duration > threshold.max_pump_duration:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Durasi melebihi batas threshold ({threshold.max_pump_duration} detik).",
+                detail="Durasi kipas harus antara 1 sampai 3600 detik (atau kosong untuk kontinu).",
             )
 
     # Catat override manual agar auto tidak memotong siram manual yang sedang berjalan
@@ -101,8 +89,11 @@ def send_control_command(
     if norm_state == "on" and duration:
         cmd_payload["duration"] = int(duration)
 
-    if _mqtt_publish_fn:
-        _mqtt_publish_fn(device_id, cmd_payload)
+    if not _mqtt_publish_fn or not _mqtt_publish_fn(device_id, cmd_payload):
+        raise HTTPException(
+            status_code=503,
+            detail="Broker MQTT belum terhubung, perintah tidak dapat dikirim ke perangkat.",
+        )
 
     cmd_record = {
         "cmd_id": cmd_id,
@@ -120,18 +111,18 @@ def send_control_command(
         _pending_commands[f"{device_id}:{channel}"] = cmd_record
 
     # Catat PumpEvent & kurangi estimasi reservoir saat ON
-    if norm_state == "on" and duration:
+    if norm_state == "on":
         ev = PumpEvent(
             device_id=device_id,
             channel=channel,
             source=source,
             started_at=datetime.now(timezone.utc),
-            duration=int(duration),
+            duration=int(duration or 0),
             reason=cmd_record["reason"],
         )
         db.add(ev)
 
-        if channel == "pump":
+        if channel == "pump" and duration:
             res = get_setting_dict(db, "reservoir", {
                 "capacity_liters": 20.0,
                 "remaining_liters": 15.0,
@@ -143,6 +134,16 @@ def send_control_command(
             ws_manager.broadcast_threadsafe("settings:update", {"reservoir": res})
 
         db.commit()
+        db.refresh(ev)
+        ws_manager.broadcast_threadsafe("pump_event:new", {
+            "id": ev.id,
+            "device_id": ev.device_id,
+            "channel": ev.channel,
+            "source": ev.source,
+            "started_at": ev.started_at.isoformat(),
+            "duration": ev.duration,
+            "reason": ev.reason,
+        })
 
     ws_manager.broadcast_threadsafe("command:update", cmd_record)
     return cmd_record

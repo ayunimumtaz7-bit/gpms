@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Wifi, WifiOff, Clock, Waves } from 'lucide-react';
+import { Wifi, WifiOff, Clock } from 'lucide-react';
 import { useSocketData } from '../context/SocketContext.jsx';
 import IsometricGarden from '../components/IsometricGarden.jsx';
 import SelectedPlantPanel from '../components/SelectedPlantPanel.jsx';
@@ -7,7 +7,7 @@ import ControlPanel from '../components/ControlPanel.jsx';
 import AlertBanner from '../components/AlertBanner.jsx';
 
 export default function DashboardPage() {
-  const { plants, devices, latestReading, settings, loading } = useSocketData();
+  const { plants, devices, latestReading, loading } = useSocketData();
   const [selectedPlantId, setSelectedPlantId] = useState(null);
 
   useEffect(() => {
@@ -18,7 +18,6 @@ export default function DashboardPage() {
 
   const selectedPlant = plants.find((p) => p.id === selectedPlantId) || plants[0] || null;
   const device = devices[0] || null;
-  const reservoir = settings?.reservoir || { capacity_liters: 20, remaining_liters: 15 };
 
   const lastUpdateStr = latestReading?.timestamp
     ? new Date(latestReading.timestamp).toLocaleTimeString('id-ID', {
@@ -41,7 +40,7 @@ export default function DashboardPage() {
       <AlertBanner />
 
       {/* Kartu ringkasan status */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="flex items-center gap-3 rounded-2xl border border-emerald-400/15 bg-[#0a1f16]/75 px-4 py-3 backdrop-blur">
           {device?.online ? (
             <Wifi className="h-5 w-5 text-emerald-400" />
@@ -66,16 +65,6 @@ export default function DashboardPage() {
             <p className="text-sm font-semibold text-emerald-50">{lastUpdateStr}</p>
           </div>
         </div>
-
-        <div className="flex items-center gap-3 rounded-2xl border border-emerald-400/15 bg-[#0a1f16]/75 px-4 py-3 backdrop-blur">
-          <Waves className="h-5 w-5 text-teal-300" />
-          <div>
-            <p className="text-[11px] text-emerald-200/60">Sisa Reservoir</p>
-            <p className="text-sm font-semibold text-teal-200">
-              {Number(reservoir.remaining_liters ?? 15).toFixed(1)} / {reservoir.capacity_liters ?? 20} L
-            </p>
-          </div>
-        </div>
       </div>
 
       {/* Layout utama 2 kolom seperti prototype */}
@@ -87,7 +76,6 @@ export default function DashboardPage() {
             onSelectPlant={setSelectedPlantId}
             pumpOn={Boolean(latestReading?.pump_state)}
             humidifierOn={Boolean(latestReading?.humidifier_state)}
-            reservoir={reservoir}
           />
         </div>
 
@@ -97,7 +85,6 @@ export default function DashboardPage() {
             selectedPlant={selectedPlant}
             onSelectPlant={setSelectedPlantId}
             latestReading={latestReading}
-            reservoir={reservoir}
           />
           <ControlPanel />
         </div>

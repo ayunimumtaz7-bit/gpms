@@ -67,7 +67,6 @@ def seed_initial_data(db: Session) -> None:
         temp_max=30.0,
         hum_min=60.0,
         max_pump_duration=20,
-        cooldown_minutes=1 if settings.demo_mode else 10,
     )
     db.add(thresh)
 

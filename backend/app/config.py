@@ -33,7 +33,6 @@ class Settings(BaseSettings):
 
     # Simulator & Aturan Keselamatan
     simulator: bool = True
-    demo_mode: bool = True
     humidifier_auto_enabled: bool = True
     retention_days: int = 30
 
